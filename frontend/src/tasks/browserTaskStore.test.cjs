@@ -184,6 +184,35 @@ describe('browser task store', () => {
   });
 
   // run_id 576d64b8eeb94234bcb17dc37af7be5f; TASK-002; AC-004:
+  // verifies invalid revision tokens and unavailable locking fail before any
+  // storage write can occur.
+  test('TASK-002 AC-004: refuses invalid revisions and missing browser locks', async () => {
+    const { storage } = installBrowserStore();
+
+    await expect(
+      browserTaskStore.commit({ type: 'add', text: 'Renew license' }, ''),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'invalid-command',
+    });
+    expect(storage.setItem).not.toHaveBeenCalled();
+
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {},
+    });
+
+    await expect(
+      browserTaskStore.commit({ type: 'add', text: 'Renew license' }, null),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'save',
+      retryable: false,
+    });
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  // run_id 576d64b8eeb94234bcb17dc37af7be5f; TASK-002; AC-004:
   // verifies invalid or unreadable stored snapshots require reload and never write.
   test('TASK-002 AC-004: refuses invalid or unreadable prior snapshots without writes', async () => {
     const invalidStorage = createStorage({
@@ -219,6 +248,35 @@ describe('browser task store', () => {
       requiresReload: true,
     });
     expect(unreadableStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  // run_id 576d64b8eeb94234bcb17dc37af7be5f; TASK-002; AC-004:
+  // verifies load failures cover inaccessible storage and non-string stored
+  // values without mutating the browser store.
+  test('TASK-002 AC-004: fails closed when storage cannot provide a serialized snapshot', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('storage denied');
+      },
+    });
+
+    expect(browserTaskStore.load()).toEqual({
+      ok: false,
+      error: 'load',
+      requiresReload: true,
+    });
+
+    const nonStringStorage = createStorage();
+    nonStringStorage.getItem.mockReturnValue({ revision: 'rev-001' });
+    installBrowserStore({ storage: nonStringStorage });
+
+    expect(browserTaskStore.load()).toEqual({
+      ok: false,
+      error: 'load',
+      requiresReload: true,
+    });
+    expect(nonStringStorage.setItem).not.toHaveBeenCalled();
   });
 
   // run_id 576d64b8eeb94234bcb17dc37af7be5f; TASK-002; AC-004:
@@ -273,6 +331,44 @@ describe('browser task store', () => {
     });
     expect(writeFailureStorage.setItem).toHaveBeenCalledTimes(1);
     expect(writeFailureStorage.values.get(browserTaskStore.TASK_STORAGE_KEY)).toBe(
+      committedSnapshot,
+    );
+  });
+
+  // run_id 576d64b8eeb94234bcb17dc37af7be5f; TASK-002; AC-004:
+  // verifies ID generation errors and invalid command objects fail without
+  // changing the last committed serialized snapshot.
+  test('TASK-002 AC-004: handles ID generation and command-shape failures safely', async () => {
+    const committedSnapshot = serializeSnapshot({
+      revision: 'rev-001',
+      tasks: [],
+    });
+    const storage = createStorage({
+      [browserTaskStore.TASK_STORAGE_KEY]: committedSnapshot,
+    });
+    installBrowserStore({ storage });
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: {},
+    });
+
+    await expect(
+      browserTaskStore.commit({ type: 'add', text: 'Renew license' }, 'rev-001'),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'save',
+      retryable: false,
+    });
+
+    installBrowserStore({ storage });
+
+    await expect(
+      browserTaskStore.commit(['add', 'Renew license'], 'rev-001'),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'invalid-command',
+    });
+    expect(storage.values.get(browserTaskStore.TASK_STORAGE_KEY)).toBe(
       committedSnapshot,
     );
   });

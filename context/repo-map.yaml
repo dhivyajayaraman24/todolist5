@@ -1,0 +1,77 @@
+schema_version: repo-map.v1
+commit: 9ea98ee                      # repo commit this map describes; a mismatch flags a stale map
+
+protected:                           # paths the coding agent must not edit
+  - .codex/
+  - docs/prd.md
+  - docs/ard.md
+
+layers:
+  backend:
+    backend/api/__init__.py: "FastAPI package marker for the backend api module."
+    backend/api/main.py: "FastAPI web host; defines app, HealthResponse, GET /api/health, packaged React GET /, asset path validation, and GET /assets/{asset_path}."
+    backend/api/seed_demo_tasks.py: "BuildIQ seed command; write_snapshot() idempotently writes a local browser task snapshot fixture under backend/.buildiq for preview data."
+
+  frontend:
+    frontend/index.html: "Vite HTML entry; sets the Simple To-Do List title, noscript guidance, root mount, and /src/main.jsx module script."
+    frontend/src/App.jsx: "React app component; imports task list styles and renders TaskListPage as the top-level experience."
+    frontend/src/main.jsx: "React bootstrap; creates the root on #root and renders App inside StrictMode."
+    frontend/src/styles/task-list.css: "Task list stylesheet; defines light/dark theme variables, layout, form, row, status badge, privacy note, focus, and responsive rules."
+    frontend/src/tasks/TaskListPage.jsx: "Task list page; reducer handles restore/add/complete/error/theme states, maps commit failures, loads browser storage, commits task changes, and renders TaskListPageView."
+    frontend/src/tasks/TaskRow.jsx: "Task row component; displays task text, complete badge for finished tasks, or a task-specific Mark complete button."
+    frontend/src/tasks/browserTaskStore.js: "Browser persistence adapter; load() reads localStorage, commit() serializes writes with Web Locks, detects stale revisions, applies add/complete commands, and returns sanitized load/save/stale errors."
+    frontend/src/tasks/taskModel.js: "Task domain model; defines TASK_SCHEMA_VERSION, TaskModelError, snapshot encode/decode validation, createEmptyTaskState(), addTask(), and completeTask()."
+
+  tests:
+    backend/tests/conftest.py: "Backend pytest setup; adds backend root to sys.path for api imports."
+    backend/tests/test_delivery.py: "Backend delivery tests; verify /api/health without a build, packaged entry and assets, missing assets, traversal rejection, and no task API."
+    backend/tests/test_health.py: "Backend health tests; assert GET /api/health returns status ok and no task data."
+    backend/tests/test_packaged_app.py: "Backend packaged app tests; verify production entry and asset serving behavior from overridden dist paths."
+    backend/tests/test_seed_demo_tasks.py: "Backend seed tests; check write_snapshot() creates the BuildIQ task fixture and remains idempotent."
+    e2e/features/feat-000-foundation.feature: "Gherkin scenarios for FEAT-000 preview health and packaged app asset delivery."
+    e2e/features/feat-001-personal-to-do-list.feature: "Gherkin scenarios for FEAT-001 personal to-do behavior: add, validate, complete, restore, failure handling, stale tabs, lock failures, and theme switching."
+    e2e/fixtures/feat-000-foundation.seed.json: "Playwright seed data for FEAT-000 health path, expected status document, entry path, asset expectations, and missing asset URL."
+    e2e/fixtures/feat-001-personal-to-do-list.seed.json: "Playwright seed data for FEAT-001 storage key/lock/schema, task records, and FAC scenario snapshots and expected records."
+    e2e/support/personalTodo.ts: "Playwright task-list helpers; seed and serialize snapshots, open pages with storage states, simulate storage/lock failures, and assert task rows and empty state."
+    e2e/support/seed.ts: "Playwright fixture loader; reads foundation and personal to-do seed JSON and returns typed scenario data by FAC id."
+    e2e/support/vite.e2e.config.mjs: "E2E Vite build config used by Playwright webServer to package the frontend for FastAPI delivery."
+    e2e/tests/feat-000/fac-001.spec.ts: "Playwright FAC-001 foundation test; requests /api/health and checks HTTP 200 plus the expected JSON body."
+    e2e/tests/feat-000/fac-002.spec.ts: "Playwright FAC-002 foundation test; discovers entry assets, opens the packaged app, checks heading, asset loading, content types, and missing asset 404."
+    e2e/tests/feat-001/fac-001.spec.ts: "Playwright FAC-001 test; opens with no saved tasks, adds Send invoice, hides empty state, and verifies a clear focused add form."
+    e2e/tests/feat-001/fac-002.spec.ts: "Playwright FAC-002 test; verifies empty and whitespace submissions show validation until corrected and then add an active task."
+    e2e/tests/feat-001/fac-003.spec.ts: "Playwright FAC-003 test; completes one task, preserves row order, and confirms other active/complete statuses remain unchanged."
+    e2e/tests/feat-001/fac-004.spec.ts: "Playwright FAC-004 test; reopens saved storage and verifies active and completed tasks restore correctly."
+    e2e/tests/feat-001/fac-005.spec.ts: "Playwright FAC-005 test; blocks writes while adding, verifies draft and saved list are preserved, then reloads after restoring writes."
+    e2e/tests/feat-001/fac-006.spec.ts: "Playwright FAC-006 test; blocks completion writes and verifies the task remains active in display and after reload."
+    e2e/tests/feat-001/fac-007.spec.ts: "Playwright FAC-007 tests; cover unreadable and corrupt saved data blocking changes without overwriting storage, then restoring after reload."
+    e2e/tests/feat-001/fac-008.spec.ts: "Playwright FAC-008 test; uses two tabs to verify stale revision warnings, blocked stale writes, reload recovery, and later completion."
+    e2e/tests/feat-001/fac-009.spec.ts: "Playwright FAC-009 tests; simulate missing Web Locks and failed lock requests and confirm valid changes are refused without storage mutation."
+    e2e/tests/feat-001/fac-010.spec.ts: "Playwright FAC-010 test; toggles dark and light themes while preserving visible tasks and an unsubmitted draft."
+    frontend/package-contract.test.cjs: "Jest package contract test; verifies package.json exposes the Vite build script used for preview packaging."
+    frontend/src/tasks/TaskListPage.test.cjs: "Jest TaskListPage tests; exercise reducer restore, validation, success, retry, stale/load-blocked, theme, error mapping, and rendered markup states."
+    frontend/src/tasks/browserTaskStore.test.cjs: "Jest browser store tests; verify load, commit, stale detection, invalid commands, storage failures, lock failures, and encoded snapshots."
+    frontend/src/tasks/taskModel.test.cjs: "Jest task model tests; validate snapshot decoding/encoding, addTask trimming and IDs, completeTask behavior, and malformed data errors."
+    frontend/src/tasks/__tests__/browserTaskStore.test.js: "ES module re-export wrapper that runs the browserTaskStore CommonJS test suite from Jest's __tests__ discovery path."
+    frontend/src/tasks/__tests__/taskModel.test.js: "ES module re-export wrapper that runs the taskModel CommonJS test suite from Jest's __tests__ discovery path."
+
+  config:
+    .gitignore: "Repository ignore rules; excludes dependencies, build output, caches, local databases, virtualenvs, local env files, and validation reports."
+    backend/.gitignore: "Backend ignore rules; excludes BuildIQ snapshots, Python caches, virtualenvs, databases, logs, env files, and validation artifacts."
+    backend/requirements.txt: "Pinned backend dependencies for FastAPI, uvicorn, pytest, httpx, and coverage/json-report tooling."
+    buildiq.preview.json: "BuildIQ Preview Contract v1; declares FastAPI and React processes plus the enabled backend seed command without showing login credentials."
+    e2e/.gitignore: "E2E ignore rules; excludes Playwright reports, temporary output, node_modules, and local databases."
+    e2e/package.json: "Playwright project package; defines the npm test script and pinned @playwright/test dependency."
+    e2e/playwright.config.ts: "Playwright configuration; runs Chromium against FastAPI on port 8000, builds the frontend with the E2E Vite config, and captures trace/screenshot/video."
+    frontend/eslint.config.js: "Frontend ESLint flat config; applies JS, React, React Hooks, browser, Node, and Jest globals while ignoring build artifacts."
+    frontend/jest-esm-transformer.cjs: "Jest transformer; uses esbuild to compile JS/JSX to CommonJS with automatic JSX runtime and stable cache keys."
+    frontend/jest.config.cjs: "Jest configuration; collects coverage from task modules and uses the custom esbuild transformer."
+    frontend/package-contract.cjs: "Package contract helper; readPackageJson() loads frontend/package.json for tests."
+    frontend/package.json: "Frontend npm package; declares Vite dev/build scripts, React/Vite dependencies, and ESLint/Jest dev dependencies."
+
+  docs:
+    README.md: "Project README; identifies the simpledo application."
+    context/repo-map.yaml: "Repository map; documents tracked files by layer, protected paths, and the commit the map describes."
+    docs/ard.md: "Architecture Requirements Document; describes the React/FastAPI browser-only task list architecture, data flow, decisions, risks, and mappings."
+    docs/prd.md: "Product Requirements Document; defines the Simple To-Do List goals, persona, requirements, nonfunctional constraints, and acceptance coverage."
+    docs/task-list-operations.md: "Operations documentation; explains browser storage behavior, reload guidance, deployment checks, and operational limits for the task list."
+    docs/task-list-verification.md: "Verification documentation; summarizes FEAT-001 acceptance coverage, unit tests, E2E scenarios, and validation commands."

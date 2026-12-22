@@ -48,5 +48,11 @@ def test_preview_manifest_declares_fastapi_and_react_processes() -> None:
                     "workdir": "frontend",
                 },
             ],
+            "seed": {
+                "enabled": True,
+                "command": "python -m api.seed_demo_tasks",
+                "workdir": "backend",
+                "showLoginCredentials": False,
+            },
         },
     )

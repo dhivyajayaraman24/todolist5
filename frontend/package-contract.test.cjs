@@ -1,10 +1,7 @@
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
+const { readPackageJson } = require('./package-contract.cjs');
 
 test('package exposes the React build command used for preview packaging', () => {
-  const packageJson = JSON.parse(
-    readFileSync(join(__dirname, 'package.json'), 'utf8'),
-  );
+  const packageJson = readPackageJson();
 
   expect(packageJson.scripts.build).toBe('vite build');
 });

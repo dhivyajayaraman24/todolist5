@@ -1,0 +1,32 @@
+{
+  "feature": "FEAT-000 BuildIQ Preview and App Hosting Foundation",
+  "scenarios": {
+    "FAC-001": {
+      "healthPath": "/api/health",
+      "expectedStatus": 200,
+      "expectedJson": {
+        "status": "ok"
+      }
+    },
+    "FAC-002": {
+      "entryPath": "/",
+      "expectedHeading": "My tasks",
+      "assetDiscovery": {
+        "source": "served entry HTML",
+        "include": [
+          "script module sources",
+          "stylesheet links"
+        ]
+      },
+      "expectedAssetResponses": {
+        "status": 200,
+        "contentTypes": {
+          "scripts": "javascript",
+          "stylesheets": "text/css"
+        }
+      },
+      "missingAssetUrl": "/assets/nonexistent-foundation-asset.css",
+      "missingAssetStatus": 404
+    }
+  }
+}

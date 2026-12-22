@@ -1,0 +1,273 @@
+{
+  "feature": "FEAT-001 Personal To-Do List",
+  "storage": {
+    "key": "simple-todo-list.tasks.v1",
+    "lock": "simple-todo-list.tasks.v1.write",
+    "schemaVersion": 1
+  },
+  "records": [
+    {
+      "id": "task-send-invoice",
+      "text": "Send invoice",
+      "complete": false
+    },
+    {
+      "id": "task-confirm-friday-delivery",
+      "text": "Confirm Friday's delivery",
+      "complete": false
+    },
+    {
+      "id": "task-file-last-month-receipts",
+      "text": "File last month's receipts",
+      "complete": true
+    },
+    {
+      "id": "task-submit-expense-receipts",
+      "text": "Submit expense receipts",
+      "complete": true
+    },
+    {
+      "id": "task-follow-up-tax-preparer",
+      "text": "Follow up with tax preparer",
+      "complete": false
+    }
+  ],
+  "scenarios": {
+    "FAC-001": {
+      "initialSnapshot": null,
+      "orderedRecordRefs": [],
+      "inputText": "Send invoice",
+      "expectedAfterAdd": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-001-after-add",
+        "orderedRecordRefs": [
+          "task-send-invoice"
+        ]
+      }
+    },
+    "FAC-002": {
+      "initialSnapshot": null,
+      "orderedRecordRefs": [],
+      "inputText": {
+        "empty": "",
+        "whitespaceOnly": "   ",
+        "corrected": "Confirm Friday's delivery"
+      },
+      "expectedAfterCorrection": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-002-after-add",
+        "orderedRecordRefs": [
+          "task-confirm-friday-delivery"
+        ]
+      }
+    },
+    "FAC-003": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-003-initial",
+        "orderedRecordRefs": [
+          "task-send-invoice",
+          "task-confirm-friday-delivery",
+          "task-file-last-month-receipts"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-send-invoice",
+        "task-confirm-friday-delivery",
+        "task-file-last-month-receipts"
+      ],
+      "completeRecordRef": "task-send-invoice",
+      "expectedAfterComplete": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-003-after-complete",
+        "orderedRecordRefs": [
+          "task-send-invoice",
+          "task-confirm-friday-delivery",
+          "task-file-last-month-receipts"
+        ],
+        "completedRecordRefs": [
+          "task-send-invoice",
+          "task-file-last-month-receipts"
+        ],
+        "activeRecordRefs": [
+          "task-confirm-friday-delivery"
+        ]
+      }
+    },
+    "FAC-004": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-004-saved",
+        "orderedRecordRefs": [
+          "task-follow-up-tax-preparer",
+          "task-submit-expense-receipts"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-follow-up-tax-preparer",
+        "task-submit-expense-receipts"
+      ]
+    },
+    "FAC-005": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-005-saved",
+        "orderedRecordRefs": [
+          "task-confirm-friday-delivery"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-confirm-friday-delivery"
+      ],
+      "inputText": "Send invoice",
+      "failureMode": "write blocked during add",
+      "expectedPersistedAfterRestore": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-005-saved",
+        "orderedRecordRefs": [
+          "task-confirm-friday-delivery"
+        ]
+      }
+    },
+    "FAC-006": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-006-saved",
+        "orderedRecordRefs": [
+          "task-send-invoice"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-send-invoice"
+      ],
+      "completeRecordRef": "task-send-invoice",
+      "failureMode": "write blocked during complete",
+      "expectedPersistedAfterRestore": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-006-saved",
+        "orderedRecordRefs": [
+          "task-send-invoice"
+        ]
+      }
+    },
+    "FAC-007": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-007-valid-restore",
+        "orderedRecordRefs": [
+          "task-send-invoice",
+          "task-file-last-month-receipts"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-send-invoice",
+        "task-file-last-month-receipts"
+      ],
+      "failureModes": {
+        "blockedRead": "storage read throws before a snapshot can be decoded",
+        "corruptSavedData": "stored payload is invalid JSON"
+      },
+      "corruptPayloads": {
+        "malformedJson": "{\"schemaVersion\":1,\"revision\":\"rev-broken\",\"tasks\":["
+      }
+    },
+    "FAC-008": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-008-shared",
+        "orderedRecordRefs": [
+          "task-send-invoice"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-send-invoice"
+      ],
+      "tabA": {
+        "inputText": "Confirm Friday's delivery",
+        "expectedWinningSnapshot": {
+          "schemaVersion": 1,
+          "revision": "rev-fac-008-tab-a-wins",
+          "orderedRecordRefs": [
+            "task-send-invoice",
+            "task-confirm-friday-delivery"
+          ]
+        }
+      },
+      "tabB": {
+        "completeRecordRef": "task-send-invoice",
+        "failureMode": "stale revision after competing save",
+        "expectedViewBeforeReload": {
+          "schemaVersion": 1,
+          "revision": "rev-fac-008-shared",
+          "orderedRecordRefs": [
+            "task-send-invoice"
+          ]
+        },
+        "expectedAfterReload": {
+          "schemaVersion": 1,
+          "revision": "rev-fac-008-tab-a-wins",
+          "orderedRecordRefs": [
+            "task-send-invoice",
+            "task-confirm-friday-delivery"
+          ]
+        },
+        "expectedAfterRecoverySave": {
+          "schemaVersion": 1,
+          "revision": "rev-fac-008-tab-b-recovered",
+          "orderedRecordRefs": [
+            "task-send-invoice",
+            "task-confirm-friday-delivery"
+          ],
+          "completedRecordRefs": [
+            "task-send-invoice"
+          ],
+          "activeRecordRefs": [
+            "task-confirm-friday-delivery"
+          ]
+        }
+      }
+    },
+    "FAC-009": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-009-saved",
+        "orderedRecordRefs": [
+          "task-send-invoice"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-send-invoice"
+      ],
+      "inputText": "Confirm Friday's delivery",
+      "failureModes": {
+        "lockUnavailable": "browser write lock API is unavailable",
+        "lockRequestFailure": "browser write lock request rejects"
+      },
+      "expectedPersistedAfterFailure": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-009-saved",
+        "orderedRecordRefs": [
+          "task-send-invoice"
+        ]
+      }
+    },
+    "FAC-010": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-010-saved",
+        "orderedRecordRefs": [
+          "task-send-invoice"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-send-invoice"
+      ],
+      "inputText": "Renew parking permit",
+      "themeRoundTrip": [
+        "light",
+        "dark",
+        "light"
+      ]
+    }
+  }
+}

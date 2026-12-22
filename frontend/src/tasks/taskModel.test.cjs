@@ -48,7 +48,45 @@ describe('task snapshot contract', () => {
   // verifies malformed and unsupported stored snapshots are rejected.
   test.each([
     ['malformed JSON', '{bad json'],
+    ['non-string storage value', { schemaVersion: 1, revision: 'rev-001', tasks: [] }],
     ['invalid field type', validSerializedSnapshot({ revision: 42 })],
+    [
+      'unexpected snapshot key',
+      JSON.stringify({
+        schemaVersion: 1,
+        revision: 'rev-001',
+        tasks: [],
+        owner: 'personal',
+      }),
+    ],
+    [
+      'missing task key',
+      validSerializedSnapshot({
+        tasks: [
+          { id: 'task-1', text: 'Pay invoice' },
+        ],
+      }),
+    ],
+    [
+      'invalid task object',
+      validSerializedSnapshot({
+        tasks: ['task-1'],
+      }),
+    ],
+    [
+      'non-array task list',
+      validSerializedSnapshot({
+        tasks: { id: 'task-1', text: 'Pay invoice', complete: false },
+      }),
+    ],
+    [
+      'non-boolean completion',
+      validSerializedSnapshot({
+        tasks: [
+          { id: 'task-1', text: 'Pay invoice', complete: 'false' },
+        ],
+      }),
+    ],
     [
       'duplicate IDs',
       validSerializedSnapshot({
@@ -64,6 +102,24 @@ describe('task snapshot contract', () => {
       taskModel.TaskModelError,
     );
     expect(description).toEqual(expect.any(String));
+  });
+
+  // run_id 576d64b8eeb94234bcb17dc37af7be5f; TASK-001; AC-001:
+  // verifies encoding keeps the same versioned snapshot contract used when
+  // decoding browser storage.
+  test('TASK-001 AC-001: encodes valid snapshots with the storage schema version', () => {
+    expect(taskModel.encodeTaskSnapshot({
+      revision: 'rev-002',
+      tasks: [
+        { id: 'task-1', text: 'Pay invoice', complete: false },
+      ],
+    })).toBe(JSON.stringify({
+      schemaVersion: 1,
+      revision: 'rev-002',
+      tasks: [
+        { id: 'task-1', text: 'Pay invoice', complete: false },
+      ],
+    }));
   });
 });
 
@@ -127,6 +183,37 @@ describe('task operations', () => {
       taskModel.TaskModelError,
     );
     expect(() => taskModel.completeTask(taskState, 'task-2')).toThrow(
+      taskModel.TaskModelError,
+    );
+  });
+
+  // run_id 576d64b8eeb94234bcb17dc37af7be5f; TASK-001; AC-002:
+  // verifies task commands reject invalid state, ID suppliers, duplicate IDs,
+  // and malformed completion targets before returning a transformed snapshot.
+  test('TASK-001 AC-002: refuses malformed add and complete command inputs', () => {
+    const taskState = {
+      revision: 'rev-001',
+      tasks: [
+        { id: 'task-1', text: 'Pay invoice', complete: false },
+      ],
+    };
+
+    expect(() => taskModel.addTask(null, 'Renew license', () => 'task-2')).toThrow(
+      taskModel.TaskModelError,
+    );
+    expect(() => taskModel.addTask(taskState, 42, () => 'task-2')).toThrow(
+      taskModel.TaskModelError,
+    );
+    expect(() => taskModel.addTask(taskState, 'Renew license', 'task-2')).toThrow(
+      taskModel.TaskModelError,
+    );
+    expect(() => taskModel.addTask(taskState, 'Renew license', () => '')).toThrow(
+      taskModel.TaskModelError,
+    );
+    expect(() => taskModel.addTask(taskState, 'Renew license', () => 'task-1')).toThrow(
+      taskModel.TaskModelError,
+    );
+    expect(() => taskModel.completeTask(taskState, '')).toThrow(
       taskModel.TaskModelError,
     );
   });

@@ -26,7 +26,7 @@ export default defineConfig({
       command: `bash -lc '(${[
         'python -c "import fastapi, uvicorn"',
         'python -m pip install -r backend/requirements.txt'
-      ].join(' || ')}) && if [ ! -d frontend/node_modules ]; then npm --prefix frontend ci; fi && npm --prefix frontend run build && cd backend && python -m uvicorn api.main:app --host 127.0.0.1 --port ${PORT}'`,
+      ].join(' || ')}) && if [ ! -d frontend/node_modules ]; then npm --prefix frontend ci; fi && npm --prefix frontend run build -- --config "$(pwd)/e2e/support/vite.e2e.config.mjs" && cd backend && python -m uvicorn api.main:app --host 127.0.0.1 --port ${PORT}'`,
       cwd: '..',
       url: `${baseURL}/api/health`,
       reuseExistingServer: false,

@@ -2,13 +2,14 @@
   "version": 1,
   "processes": [
     {
+      "type": "fastapi",
+      "workdir": "backend",
+      "entrypoint": "api.main:app",
+      "healthPath": "/api/health"
+    },
+    {
       "type": "react",
-      "name": "frontend",
-      "workdir": "frontend",
-      "command": "npm run dev",
-      "port": 5173,
-      "enabled": true,
-      "showLoginCredentials": false
+      "workdir": "frontend"
     }
   ]
 }

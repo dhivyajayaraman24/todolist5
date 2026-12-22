@@ -1,7 +1,6 @@
+import TaskListPage from './tasks/TaskListPage.jsx';
+import './styles/task-list.css';
+
 export default function App() {
-  return (
-    <main>
-      <h1>My tasks</h1>
-    </main>
-  );
+  return <TaskListPage />;
 }

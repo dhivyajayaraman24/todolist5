@@ -4,11 +4,18 @@ import json
 from pathlib import Path
 from unittest import TestCase
 
-from fastapi.testclient import TestClient
+import pytest
+from httpx import ASGITransport, AsyncClient
 
 from api import main, seed_demo_tasks
 
 TEST_CASE = TestCase()
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    """Run async integration tests on asyncio."""
+    return "asyncio"
 
 
 def test_seed_command_writes_snapshot_once(tmp_path: Path) -> None:
@@ -34,7 +41,8 @@ def test_seed_command_writes_snapshot_once(tmp_path: Path) -> None:
     )
 
 
-def test_seed_snapshot_is_not_served_or_bootstrapped(
+@pytest.mark.anyio
+async def test_seed_snapshot_is_not_served_or_bootstrapped(
     tmp_path: Path,
 ) -> None:
     """Seed data remains separate from public FastAPI responses."""
@@ -53,12 +61,17 @@ def test_seed_snapshot_is_not_served_or_bootstrapped(
     main.app.state.assets_dir = assets_dir
 
     try:
-        client = TestClient(main.app)
-
-        health_response = client.get("/api/health")
-        index_response = client.get("/")
-        snapshot_response = client.get("/.buildiq/task-snapshot.json")
-        task_api_response = client.get("/api/tasks")
+        transport = ASGITransport(app=main.app)
+        async with AsyncClient(
+            transport=transport,
+            base_url="http://testserver",
+        ) as client:
+            health_response = await client.get("/api/health")
+            index_response = await client.get("/")
+            snapshot_response = await client.get(
+                "/.buildiq/task-snapshot.json",
+            )
+            task_api_response = await client.get("/api/tasks")
 
         public_payload = f"{health_response.text}\n{index_response.text}"
 
@@ -72,3 +85,25 @@ def test_seed_snapshot_is_not_served_or_bootstrapped(
     finally:
         del main.app.state.index_file
         del main.app.state.assets_dir
+
+
+def test_task_004_seed_rerun_uses_temporary_artifact_dir(
+    tmp_path: Path,
+) -> None:
+    """First seed and rerun stay isolated from repository state."""
+    # run_id=a5bda8abe49e471fb5cae49f967b1097 task_id=TASK-004
+    # AC-006: verifies seeding is idempotent in a temporary artifact dir.
+    artifact_dir = tmp_path / "artifacts" / "browser-state"
+    snapshot_path = artifact_dir / "task-snapshot.json"
+
+    first_write = seed_demo_tasks.write_snapshot(snapshot_path)
+    seeded_payload = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    second_write = seed_demo_tasks.write_snapshot(snapshot_path)
+    rerun_payload = json.loads(snapshot_path.read_text(encoding="utf-8"))
+
+    TEST_CASE.assertTrue(first_write)
+    TEST_CASE.assertFalse(second_write)
+    TEST_CASE.assertEqual(seeded_payload, seed_demo_tasks.SNAPSHOT_PAYLOAD)
+    TEST_CASE.assertEqual(rerun_payload, seeded_payload)
+    TEST_CASE.assertTrue(snapshot_path.is_file())
+    TEST_CASE.assertEqual(snapshot_path.parent, artifact_dir)

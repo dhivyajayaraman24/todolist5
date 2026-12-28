@@ -19,6 +19,7 @@ export const initialTaskListState = {
   fieldError: '',
   pending: null,
   retryError: null,
+  hasSnapshot: false,
   snapshot: EMPTY_SNAPSHOT,
   status: 'restoring',
   statusMessage: '',
@@ -31,6 +32,7 @@ export function taskListReducer(state, action) {
       return {
         ...state,
         blockedMessage: '',
+        hasSnapshot: true,
         pending: null,
         retryError: null,
         snapshot: action.snapshot,
@@ -40,6 +42,7 @@ export function taskListReducer(state, action) {
       return {
         ...state,
         blockedMessage: LOAD_BLOCKED_MESSAGE,
+        hasSnapshot: false,
         pending: null,
         retryError: null,
         status: 'blocked',
@@ -74,6 +77,7 @@ export function taskListReducer(state, action) {
       return {
         ...state,
         draft: '',
+        hasSnapshot: true,
         pending: null,
         retryError: null,
         snapshot: action.snapshot,
@@ -82,6 +86,7 @@ export function taskListReducer(state, action) {
     case 'complete-succeeded':
       return {
         ...state,
+        hasSnapshot: true,
         pending: null,
         retryError: null,
         snapshot: action.snapshot,
@@ -264,6 +269,20 @@ export function TaskListPageView({
   const controlsDisabled = isBlocked || isRestoring || isPending;
   const themeToggleLabel = state.theme === 'light' ? 'Dark theme' : 'Light theme';
   const describedBy = state.fieldError ? `${descriptionId} ${errorId}` : descriptionId;
+  const taskCounts = state.hasSnapshot
+    ? state.snapshot.tasks.reduce(
+      (counts, task) => {
+        if (task.complete) {
+          counts.completed += 1;
+        } else {
+          counts.active += 1;
+        }
+
+        return counts;
+      },
+      { active: 0, completed: 0 },
+    )
+    : null;
 
   return (
     <div className={`task-app task-app--${state.theme}`}>
@@ -342,6 +361,19 @@ export function TaskListPageView({
               <p>Completed tasks stay visible here.</p>
             </div>
           </div>
+
+          {taskCounts ? (
+            <div className="task-dashboard" aria-label="Task totals" role="region">
+              <div className="task-dashboard__item">
+                <span className="task-dashboard__label">Active</span>
+                <span className="task-dashboard__value">{taskCounts.active}</span>
+              </div>
+              <div className="task-dashboard__item">
+                <span className="task-dashboard__label">Completed</span>
+                <span className="task-dashboard__value">{taskCounts.completed}</span>
+              </div>
+            </div>
+          ) : null}
 
           {state.blockedMessage ? (
             <p className="task-alert" role="alert">

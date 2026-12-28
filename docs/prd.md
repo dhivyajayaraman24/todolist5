@@ -3,13 +3,13 @@
 ## Document Metadata
 
 - **Product/Application:** Simple To-Do List
-- **Version:** 1.0
+- **Version:** 1.1
 
 ---
 
 ## 1. Executive Summary
 
-Simple To-Do List gives one person at a small business a single place to add, view, and complete their own tasks. The first release contains one feature: a personal task list saved in the same browser between visits.
+Simple To-Do List gives one person at a small business a single place to add, view, and complete their own tasks. The first release contains one feature: a personal task list saved in the same browser between visits, with a dashboard above the list showing separate counts of the owner's active and completed tasks.
 
 ## 2. Problem Statement
 
@@ -39,6 +39,7 @@ The user opens the list to see what still needs doing and what they have already
 - One personal list for adding, viewing, and completing tasks.
 - Completed tasks remain visible in the same list and are labeled complete.
 - Same-browser persistence, blank-input validation, and visible feedback when a change cannot be saved.
+- A dashboard above the personal task list on the same page, showing separate counts of the owner's active and completed tasks.
 
 ### 5.2 Out of Scope
 
@@ -116,6 +117,28 @@ The system shall restore saved tasks and their completion status on return visit
 2. With storage writes blocked, attempt to add a task. An error appears, the new task does not appear, and after storage access is restored and the page reloaded, the previous saved list is intact.
 3. With storage writes blocked, attempt to complete an active task. An error appears, the task remains active, and after storage access is restored and the page reloaded, it is still active.
 
+### PRD-FR-004 — Show Personal Task Dashboard
+
+- **Priority:** Must
+- **Feature:** FEAT-001
+- **Persona:** PERSONA-001
+
+**Requirement**
+
+The system shall show a dashboard above the task list on the same page, with separately labeled counts of active and completed tasks from the owner's saved list in that browser.
+
+**Business Rationale**
+
+The owner can see how many tasks remain and how many are complete without counting list entries.
+
+**Acceptance Criteria**
+
+1. When the owner opens an empty list, the dashboard appears above the list and shows 0 active and 0 completed tasks.
+2. After the owner successfully adds a task, the active count increases by one and the completed count stays the same, without reloading the page.
+3. After the owner successfully marks an active task complete, the active count decreases by one and the completed count increases by one, without reloading the page.
+4. Submitting a blank or whitespace-only entry leaves both counts unchanged. An add or completion attempt that fails to save also leaves both counts unchanged.
+5. After saving one active task and one completed task, close and reopen the list in the same browser without clearing site data. The dashboard shows 1 active and 1 completed task.
+
 ## 9. Non-Functional Requirements
 
 ### PRD-NFR-001 — Browser-Local Task Data
@@ -135,19 +158,19 @@ The system shall store task text and completion status in the browser without se
 
 ### JOURNEY-001 — Capture and Complete a Task
 
-1. The user opens the list and adds a task.
+1. The user opens the list and adds a task. The active count increases on the dashboard above the list.
 2. On a later visit in the same browser, the user finds the saved task and marks it complete.
-3. The task stays visible with a completion label, which is still present on the next visit.
+3. The task stays visible with a completion label, which is still present on the next visit. The dashboard counts reflect the completion on both visits.
 
-**Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-003, PRD-NFR-001
+**Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-003, PRD-FR-004, PRD-NFR-001
 
 ## 11. Feature Breakdown
 
 ### FEAT-001 — Personal To-Do List
 
-- **Summary:** Add, view, and complete personal tasks in one browser, with changes saved between visits.
+- **Summary:** Add, view, and complete personal tasks in one browser, with changes saved between visits and active and completed task counts shown above the list.
 - **Priority:** Must
-- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-003, PRD-NFR-001
+- **Related Requirements:** PRD-FR-001, PRD-FR-002, PRD-FR-003, PRD-FR-004, PRD-NFR-001
 
 ## 12. Constraints
 

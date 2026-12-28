@@ -3,19 +3,20 @@
 ## Document Metadata
 
 - **Product/Application:** Simple To-Do List
-- **Version:** 1.0
+- **Version:** 1.1
 
 ---
 
 ## 1. Architecture Summary
 
-The first release delivers one feature: **FEAT-001 — Personal To-Do List**. One person at a small business can add, view, and complete tasks in current stable desktop Chrome. FastAPI serves the React app from a single managed HTTPS origin. Task text and completion status stay in the browser; there is no task API or server database. Browser writes are serialized, and a tab with an outdated list must reload before it can save. A failed write never appears as a successful change.
+The first release delivers one feature: **FEAT-001 — Personal To-Do List**. One person at a small business can add, view, and complete tasks in current stable desktop Chrome. The React app shows separate active and completed task counts above the list, derived from the same browser-local snapshot as the list. FastAPI serves the React app from a single managed HTTPS origin. Task text and completion status stay in the browser; there is no task API or server database. Browser writes are serialized, and a tab with an outdated list must reload before it can save. A failed write never appears as a successful change.
 
 ## 2. Architecture Drivers
 
 - PRD-FR-001 — Add nonblank tasks and show saved tasks in one list; explain why blank submissions are rejected.
 - PRD-FR-002 — Mark a task complete without removing it from the list or changing other tasks.
 - PRD-FR-003 — Restore tasks and their status on return visits; a failed write must leave the displayed and saved lists unchanged.
+- PRD-FR-004 — Show separate active and completed task counts above the list, derived from restored or successfully saved tasks.
 - PRD-NFR-001 — Keep task text and completion status in the browser without sending them to a remote service.
 - CON-001 — Limit the release to one feature, one user, and one browser.
 - CON-002 — No fixed deadline, budget cap, or special compliance requirement applies.
@@ -56,9 +57,9 @@ The first release delivers one feature: **FEAT-001 — Personal To-Do List**. On
 
 #### COMP-001 — React Task List
 
-- **Responsibility:** Render the list and completion labels. Handle add and complete actions, validate nonblank text, and show load, save, and stale-tab messages.
+- **Responsibility:** Render the list and completion labels. For PRD-FR-004, derive separately labeled active and completed counts from the same snapshot as the list and render them above it on the same page. Handle add and complete actions, validate nonblank text, and show load, save, and stale-tab messages.
 - **Inputs:** User actions, loaded task snapshots, and persistence outcomes.
-- **Outputs:** Validated task commands and visible list or error states.
+- **Outputs:** Validated task commands and visible list, dashboard, or error states.
 - **Dependencies:** React and COMP-002.
 - **Repository Area:** `TBD` (ARC-OQ-003).
 
@@ -81,10 +82,10 @@ The first release delivers one feature: **FEAT-001 — Personal To-Do List**. On
 ### 6.2 Data Flow
 
 1. Chrome loads the entry page and assets from COMP-003 over HTTPS. These requests carry no task text or completion status.
-2. COMP-001 asks COMP-002 to load the saved snapshot. A missing storage key means an empty list. Unreadable or invalid saved data produces a load error, blocks changes, and prompts the user to reload rather than replacing the data.
-3. On add, COMP-001 rejects empty or whitespace-only input with a short message. On complete, it submits the selected task's stable ID. Valid actions go only to COMP-002.
+2. COMP-001 asks COMP-002 to load the saved snapshot. A missing storage key means an empty list. COMP-001 renders the list and derives both counts from the loaded snapshot; an empty list yields zero for both counts. Unreadable or invalid saved data produces a load error, blocks changes, and prompts the user to reload rather than replacing the data or displaying zero counts.
+3. On add, COMP-001 rejects empty or whitespace-only input with a short message and leaves both counts unchanged. On complete, it submits the selected task's stable ID. Valid actions go only to COMP-002.
 4. COMP-002 acquires an exclusive, origin-scoped Web Lock, then rereads and validates the stored snapshot while holding the lock. If the stored version differs from the displayed version, it refuses the write. Otherwise it applies the action and writes the complete new snapshot, including a new unique revision, in one `localStorage.setItem` operation.
-5. COMP-001 updates the list only after a successful write. On failure it keeps the prior display and shows an error. On a version conflict it asks the user to reload and blocks further writes from that stale view. A completed item stays in the same list labeled `Complete`.
+5. COMP-001 updates the list and dashboard together from the committed snapshot after a successful write, without reloading. On failure it keeps the prior list and counts and shows an error. On a version conflict it asks the user to reload and blocks further writes from that stale view. A completed item stays in the same list labeled `Complete`.
 
 ## 7. Architecture Decisions
 
@@ -178,6 +179,28 @@ A rendered-page check catches broken asset loading as well as an unreachable ent
 
 - Relying on the hosting dashboard and user reports would make availability detection reactive.
 
+### ARD-DEC-005 — Derive Dashboard Counts From the Displayed Task Snapshot
+
+- **Status:** Accepted
+- **Related Requirements:** PRD-FR-003, PRD-FR-004, PRD-NFR-001
+
+**Decision**
+
+In COMP-001, count tasks whose completion flag is false as active and tasks whose flag is true as completed. Use the same loaded or committed snapshot that renders the list. Do not store the counts separately or send them off the browser.
+
+**Rationale**
+
+Deriving both counts from the list's snapshot keeps the dashboard and list consistent on return visits and after successful saves, without introducing another state that can fall out of sync.
+
+**Consequences**
+
+- Blank submissions, failed saves, and stale-tab rejections leave both counts unchanged. A stale tab's counts continue to summarize its displayed list until reload.
+- The dashboard requires no snapshot schema change, migration, or API.
+
+**Alternatives Considered**
+
+- Persisted counters duplicate information already present in the task records and would have to be kept consistent with those records on each write.
+
 ## 8. API and Integration Architecture
 
 ### ARD-API-001 — App Page and Static Assets
@@ -205,7 +228,7 @@ Missing assets return `404`; host or application failures use standard HTTP erro
 
 ### DATA-001 — Personal Task List Snapshot
 
-- **Purpose:** Restore the full list and each task's completion status on later visits. The snapshot contains a schema version, a unique revision for stale-write detection, and task records with a stable local ID, text, and completion flag.
+- **Purpose:** Restore the full list and each task's completion status on later visits. The snapshot contains a schema version, a unique revision for stale-write detection, and task records with a stable local ID, text, and completion flag. The dashboard counts in PRD-FR-004 are derived from these records and are not stored in the snapshot.
 - **System of Record:** The snapshot in `localStorage` for the production origin and the user's browser profile, managed by COMP-002.
 - **Classification:** Internal — internal reminders only; no confidential details.
 - **Retention:** No automatic expiry for active or completed tasks. Clearing site data removes the list. There is no app-managed backup or remote copy.
@@ -253,8 +276,8 @@ The implementation must not:
 
 ### ARD-OPS-002 — Persistence and Safe Failure
 
-- **Target:** Closing and reopening the list in the same profile and origin, without clearing site data, restores saved tasks and status. Failed add or complete writes leave both the displayed and committed snapshots unchanged. Unreadable saved data blocks changes. A stale tab cannot overwrite committed data.
-- **Validation Method:** Reopen Chrome after saving an active and a completed task. Force storage-write failure separately for add and complete, then restore storage and reload to verify the prior snapshot. Force read failure and load invalid stored data; verify an error and no replacement write. Submit conflicting actions from two tabs loaded from the same revision; verify that only the first commit succeeds and that the stale tab warns before any overwrite.
+- **Target:** Closing and reopening the list in the same profile and origin, without clearing site data, restores saved tasks and status. Failed add or complete writes leave both the displayed and committed snapshots unchanged. Unreadable saved data blocks changes. A stale tab cannot overwrite committed data. For PRD-FR-004, restored tasks yield the saved list's counts, and a failed or rejected write leaves both displayed counts unchanged.
+- **Validation Method:** Reopen Chrome after saving an active and a completed task. Force storage-write failure separately for add and complete, then restore storage and reload to verify the prior snapshot. Force read failure and load invalid stored data; verify an error and no replacement write. Submit conflicting actions from two tabs loaded from the same revision; verify that only the first commit succeeds and that the stale tab warns before any overwrite. Verify both counts on reopen and that neither changes on write failure or stale-tab rejection. Verify that a load error does not appear as a zero-count dashboard.
 
 ### ARD-OPS-003 — Detect Hosted Page Failures
 
@@ -269,7 +292,7 @@ The supported workload is one user's personal list. The 100-task performance fix
 - **Metrics:** Use synthetic page-check results for availability. Measure task latency in browser tests, not through production task telemetry.
 - **Tracing:** No distributed tracing or client task-event tracing for this release.
 - **Alerting:** EXT-002 alerts the business when the production check fails under the configured policy (ARC-OQ-002).
-- **Sensitive Data Restrictions:** Do not capture task text, completion status, browser storage contents, or task actions in observability systems.
+- **Sensitive Data Restrictions:** Do not capture task text, completion status, browser storage contents, task actions, or dashboard counts in observability systems.
 
 ## 13. Deployment Architecture
 
@@ -283,11 +306,11 @@ The supported workload is one user's personal list. The 100-task performance fix
 
 Required test levels:
 
-- **Unit tests:** Verify blank-input rejection, task creation, completion of only the selected task, and snapshot validation.
+- **Unit tests:** Verify blank-input rejection, task creation, completion of only the selected task, and snapshot validation. Verify count derivation for empty and mixed-status snapshots (PRD-FR-004).
 - **Integration tests:** Verify browser-store reads and writes, failure handling, and cross-tab write serialization in desktop Chrome.
 - **Contract tests:** Verify that `GET /` and referenced assets meet ARD-API-001, with correct content types and no task endpoints.
-- **End-to-end tests:** Verify adding, viewing, completing, reopening, and retaining status; exercise blank input, read failure, both mutation failures, and a stale tab.
-- **Security tests:** Inspect browser network traffic during task operations and confirm no task text or completion status leaves the browser. Verify that text resembling HTML is displayed literally and does not execute.
+- **End-to-end tests:** Verify adding, viewing, completing, reopening, and retaining status; exercise blank input, read failure, both mutation failures, and a stale tab. For PRD-FR-004, verify the separately labeled zero counts above an empty list, the active count increasing by one on add, both counts changing by one in opposite directions on completion, and the completed count staying unchanged on add. Verify these successful updates without a reload. Verify unchanged counts on blank input, both failed saves, and stale-tab rejection; no zero-count dashboard on read failure; and one active and one completed task counted after reopening a list saved with those two tasks.
+- **Security tests:** Inspect browser network traffic during task operations and confirm no task text, completion status, or dashboard counts leave the browser. Verify that text resembling HTML is displayed literally and does not execute.
 - **Performance tests:** Apply the 100-task benchmark and validate the 250-millisecond target in ARD-OPS-001.
 
 Minimum quality expectations:
@@ -326,4 +349,4 @@ Minimum quality expectations:
 
 | Feature | Relevant Components | Decision IDs | Interface IDs | Security IDs |
 |---|---|---|---|---|
-| FEAT-001 — Personal To-Do List | COMP-001, COMP-002, COMP-003 | ARD-DEC-001, ARD-DEC-002, ARD-DEC-003, ARD-DEC-004 | ARD-API-001 | ARD-SEC-001 |
+| FEAT-001 — Personal To-Do List | COMP-001, COMP-002, COMP-003 | ARD-DEC-001, ARD-DEC-002, ARD-DEC-003, ARD-DEC-004, ARD-DEC-005 | ARD-API-001 | ARD-SEC-001 |

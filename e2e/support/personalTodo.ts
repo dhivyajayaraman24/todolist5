@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Frame, type Locator, type Page } from '@playwright/test';
 
 import { personalTodoSeed } from './seed';
 
@@ -171,6 +171,41 @@ export async function expectNoEmptyState(page: Page) {
   await expect(page.getByText('No tasks yet. Add one above to get started.')).toHaveCount(0);
 }
 
+export async function expectDashboardCounts(page: Page, counts: {
+  active: number;
+  completed: number;
+}) {
+  const dashboard = page.getByRole('region', { name: 'Task totals' });
+
+  await expect(dashboard).toBeVisible();
+  await expectDashboardValue(dashboard, 'Active', counts.active);
+  await expectDashboardValue(dashboard, 'Completed', counts.completed);
+}
+
+export async function expectNoDashboardCounts(page: Page) {
+  await expect(page.getByRole('region', { name: 'Task totals' })).toHaveCount(0);
+}
+
+export async function expectNoMainFrameNavigation(page: Page, action: () => Promise<void>) {
+  const navigatedUrls: string[] = [];
+  const collectMainFrameNavigation = (frame: Frame) => {
+    if (frame === page.mainFrame()) {
+      navigatedUrls.push(frame.url());
+    }
+  };
+
+  page.on('framenavigated', collectMainFrameNavigation);
+
+  try {
+    await action();
+    await page.waitForTimeout(0);
+  } finally {
+    page.off('framenavigated', collectMainFrameNavigation);
+  }
+
+  expect(navigatedUrls).toEqual([]);
+}
+
 export async function expectActiveTask(page: Page, taskText: string) {
   const row = taskRow(page, taskText);
   await expect(row).toBeVisible();
@@ -234,4 +269,11 @@ export async function rowTexts(page: Page): Promise<string[]> {
 
 function taskRowTextLocators(page: Page): Locator {
   return page.locator('.task-row__text');
+}
+
+async function expectDashboardValue(dashboard: Locator, label: string, value: number) {
+  const item = dashboard.locator('.task-dashboard__item').filter({ hasText: label });
+
+  await expect(item.locator('.task-dashboard__label')).toHaveText(label);
+  await expect(item.locator('.task-dashboard__value')).toHaveText(String(value));
 }

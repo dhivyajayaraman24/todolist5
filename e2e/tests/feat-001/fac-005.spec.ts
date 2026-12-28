@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import {
   addTask,
   expectActiveTask,
+  expectDashboardCounts,
   expectOnlyVisibleTasks,
   expectStoredSnapshot,
   installStorageFailureControls,
@@ -31,12 +32,14 @@ test('Add write failure preserves the draft and previous saved list', { tag: ['@
   await test.step("Given My tasks shows Confirm Friday's delivery as an active saved task", async () => {
     await openWithSavedSnapshot(page, seed.initialSnapshot);
     await expectActiveTask(page, "Confirm Friday's delivery");
+    await expectDashboardCounts(page, { active: 1, completed: 0 });
   });
 
   await test.step('And saving new tasks is blocked', async () => {
     await installStorageFailureControls(page, { blockWrites: true });
     await page.reload();
     await expectActiveTask(page, "Confirm Friday's delivery");
+    await expectDashboardCounts(page, { active: 1, completed: 0 });
   });
 
   await test.step('When Send invoice is submitted from the add form', async () => {
@@ -45,6 +48,7 @@ test('Add write failure preserves the draft and previous saved list', { tag: ['@
 
   await test.step('Then an add save error is shown', async () => {
     await expect(page.getByRole('alert')).toContainText(/Couldn.t save the new task/);
+    await expectDashboardCounts(page, { active: 1, completed: 0 });
   });
 
   await test.step('And Send invoice remains in the add form', async () => {
@@ -63,6 +67,7 @@ test('Add write failure preserves the draft and previous saved list', { tag: ['@
   await test.step("Then Confirm Friday's delivery is still the only visible saved task", async () => {
     await expectOnlyVisibleTasks(page, ["Confirm Friday's delivery"]);
     await expectActiveTask(page, "Confirm Friday's delivery");
+    await expectDashboardCounts(page, { active: 1, completed: 0 });
     await expectStoredSnapshot(page, seed.expectedPersistedAfterRestore);
   });
 });

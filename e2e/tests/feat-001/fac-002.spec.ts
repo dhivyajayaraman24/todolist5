@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import {
   expectActiveTask,
+  expectDashboardCounts,
   expectEmptyState,
   openWithNoSavedTasks,
   submitCurrentDraft,
@@ -23,6 +24,7 @@ test('Blank task attempts show validation until corrected', { tag: ['@FEAT-001',
   await test.step('Given My tasks is open with no saved tasks', async () => {
     await openWithNoSavedTasks(page);
     await expectEmptyState(page);
+    await expectDashboardCounts(page, { active: 0, completed: 0 });
   });
 
   await test.step('When the add form is submitted with empty text', async () => {
@@ -37,6 +39,7 @@ test('Blank task attempts show validation until corrected', { tag: ['@FEAT-001',
 
   await test.step('And the task list is unchanged', async () => {
     await expectEmptyState(page);
+    await expectDashboardCounts(page, { active: 0, completed: 0 });
   });
 
   await test.step('When the add form is submitted with only spaces', async () => {
@@ -51,6 +54,7 @@ test('Blank task attempts show validation until corrected', { tag: ['@FEAT-001',
 
   await test.step('And the task list is unchanged', async () => {
     await expectEmptyState(page);
+    await expectDashboardCounts(page, { active: 0, completed: 0 });
   });
 
   await test.step("When Confirm Friday's delivery is typed", async () => {
@@ -68,5 +72,6 @@ test('Blank task attempts show validation until corrected', { tag: ['@FEAT-001',
 
   await test.step("Then Confirm Friday's delivery appears as an active task", async () => {
     await expectActiveTask(page, seed.inputText.corrected);
+    await expectDashboardCounts(page, { active: 1, completed: 0 });
   });
 });

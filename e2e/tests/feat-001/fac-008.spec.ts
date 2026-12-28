@@ -5,6 +5,7 @@ import {
   completeTask,
   expectActiveTask,
   expectCompletedTask,
+  expectDashboardCounts,
   expectOnlyVisibleTasks,
   openWithSavedSnapshot,
 } from '../../support/personalTodo';
@@ -31,11 +32,15 @@ test('Competing tabs warn the stale tab and recover after reload', { tag: ['@FEA
     await expectOnlyVisibleTasks(secondPage, ['Send invoice']);
     await expectActiveTask(page, 'Send invoice');
     await expectActiveTask(secondPage, 'Send invoice');
+    await expectDashboardCounts(page, { active: 1, completed: 0 });
+    await expectDashboardCounts(secondPage, { active: 1, completed: 0 });
   });
 
   await test.step("When the first tab adds Confirm Friday's delivery", async () => {
     await addTask(page, seed.tabA.inputText);
     await expectActiveTask(page, "Confirm Friday's delivery");
+    await expectDashboardCounts(page, { active: 2, completed: 0 });
+    await expectDashboardCounts(secondPage, { active: 1, completed: 0 });
   });
 
   await test.step('And the second tab tries to complete Send invoice from its older view', async () => {
@@ -45,6 +50,7 @@ test('Competing tabs warn the stale tab and recover after reload', { tag: ['@FEA
   await test.step('Then the second tab keeps its older visible list', async () => {
     await expectOnlyVisibleTasks(secondPage, ['Send invoice']);
     await expectActiveTask(secondPage, 'Send invoice');
+    await expectDashboardCounts(secondPage, { active: 1, completed: 0 });
   });
 
   await test.step('And the second tab warns that My tasks changed in another tab', async () => {
@@ -64,6 +70,7 @@ test('Competing tabs warn the stale tab and recover after reload', { tag: ['@FEA
     await expectOnlyVisibleTasks(secondPage, ['Send invoice', "Confirm Friday's delivery"]);
     await expectActiveTask(secondPage, 'Send invoice');
     await expectActiveTask(secondPage, "Confirm Friday's delivery");
+    await expectDashboardCounts(secondPage, { active: 2, completed: 0 });
   });
 
   await test.step('When the second tab completes Send invoice', async () => {
@@ -73,5 +80,6 @@ test('Competing tabs warn the stale tab and recover after reload', { tag: ['@FEA
   await test.step('Then Send invoice is saved as complete', async () => {
     await expectCompletedTask(secondPage, 'Send invoice');
     await expectActiveTask(secondPage, "Confirm Friday's delivery");
+    await expectDashboardCounts(secondPage, { active: 1, completed: 1 });
   });
 });

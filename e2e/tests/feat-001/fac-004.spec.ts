@@ -3,6 +3,7 @@ import { test } from '@playwright/test';
 import {
   expectActiveTask,
   expectCompletedTask,
+  expectDashboardCounts,
   openWithSavedSnapshot,
 } from '../../support/personalTodo';
 import { personalTodoScenarioSeed } from '../../support/seed';
@@ -24,6 +25,7 @@ test('Reopening restores the saved mix of active and completed tasks', { tag: ['
 
   await test.step('And Submit expense receipts has been saved as complete', async () => {
     await expectCompletedTask(page, 'Submit expense receipts');
+    await expectDashboardCounts(page, { active: 1, completed: 1 });
   });
 
   await test.step('When the browser is closed and reopened to My tasks without clearing storage', async () => {
@@ -36,5 +38,6 @@ test('Reopening restores the saved mix of active and completed tasks', { tag: ['
 
   await test.step('And Submit expense receipts appears as complete', async () => {
     await expectCompletedTask(page, 'Submit expense receipts');
+    await expectDashboardCounts(page, { active: 1, completed: 1 });
   });
 });

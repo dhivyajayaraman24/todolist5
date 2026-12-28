@@ -226,6 +226,84 @@ describe('task list commit error mapping', () => {
 });
 
 describe('task list page markup', () => {
+  // run_id 05421264655c4464b39d951fc8a967ab; TASK-001; AC-001:
+  // verifies loaded snapshots render the dashboard above the task list with
+  // active and completed counts, including 0 and 0 for a valid empty snapshot.
+  test('TASK-001 AC-001: renders snapshot-derived dashboard counts for loaded snapshots', () => {
+    const loadedHtml = renderTaskListView(loadedState());
+    const emptyHtml = renderTaskListView(
+      taskListPage.taskListReducer(
+        taskListPage.initialTaskListState,
+        {
+          type: 'restore-success',
+          snapshot: { revision: null, tasks: [] },
+        },
+      ),
+    );
+
+    expect(loadedHtml).toContain('aria-label="Task totals"');
+    expect(loadedHtml).toMatch(/Active<\/span><span class="task-dashboard__value">1<\/span>/);
+    expect(loadedHtml).toMatch(/Completed<\/span><span class="task-dashboard__value">1<\/span>/);
+    expect(loadedHtml.indexOf('class="task-dashboard"')).toBeLessThan(
+      loadedHtml.indexOf('class="task-list"'),
+    );
+    expect(emptyHtml).toMatch(/Active<\/span><span class="task-dashboard__value">0<\/span>/);
+    expect(emptyHtml).toMatch(/Completed<\/span><span class="task-dashboard__value">0<\/span>/);
+    expect(emptyHtml).toContain('No tasks yet. Add one above to get started.');
+  });
+
+  // run_id 05421264655c4464b39d951fc8a967ab; TASK-001; AC-001:
+  // verifies a blocked initial restore keeps the existing reload guidance visible
+  // without presenting zero totals as though an empty snapshot loaded.
+  test('TASK-001 AC-001: hides dashboard counts when the initial snapshot is unavailable', () => {
+    const blockedState = taskListPage.taskListReducer(
+      taskListPage.initialTaskListState,
+      { type: 'restore-failure' },
+    );
+    const html = renderTaskListView(blockedState);
+
+    expect(html).toContain('Couldn\u2019t open saved tasks. Allow browser storage and reload to try again.');
+    expect(html).not.toContain('aria-label="Task totals"');
+    expect(html).not.toContain('No tasks yet. Add one above to get started.');
+  });
+
+  // run_id 05421264655c4464b39d951fc8a967ab; TASK-001; AC-002:
+  // verifies successful commits replace the rendered snapshot and dashboard
+  // together, while rejected writes keep counts for the displayed list.
+  test('TASK-001 AC-002: keeps dashboard totals matched to committed or retained snapshots', () => {
+    const readyState = loadedState();
+    const addSuccessState = taskListPage.taskListReducer(
+      taskListPage.taskListReducer(readyState, { type: 'add-started' }),
+      {
+        type: 'add-succeeded',
+        snapshot: {
+          revision: 'rev-002',
+          tasks: [
+            ...readyState.snapshot.tasks,
+            { id: 'task-3', text: 'Renew license', complete: false },
+          ],
+        },
+      },
+    );
+    const failedCompleteState = taskListPage.taskListReducer(
+      taskListPage.taskListReducer(addSuccessState, {
+        type: 'complete-started',
+        id: 'task-3',
+      }),
+      { type: 'complete-failed' },
+    );
+
+    const successHtml = renderTaskListView(addSuccessState);
+    const failedHtml = renderTaskListView(failedCompleteState);
+
+    expect(successHtml).toMatch(/Active<\/span><span class="task-dashboard__value">2<\/span>/);
+    expect(successHtml).toMatch(/Completed<\/span><span class="task-dashboard__value">1<\/span>/);
+    expect(successHtml).toContain('Renew license');
+    expect(failedHtml).toMatch(/Active<\/span><span class="task-dashboard__value">2<\/span>/);
+    expect(failedHtml).toMatch(/Completed<\/span><span class="task-dashboard__value">1<\/span>/);
+    expect(failedHtml).toContain('Couldn\u2019t mark this task complete.');
+  });
+
   // run_id 576d64b8eeb94234bcb17dc37af7be5f; TASK-003; AC-005:
   // verifies the first render exposes the page shell without empty/example rows
   // while storage restoration is still pending.

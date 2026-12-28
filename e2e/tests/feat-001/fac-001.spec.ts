@@ -3,7 +3,9 @@ import { expect, test } from '@playwright/test';
 import {
   addTask,
   expectActiveTask,
+  expectDashboardCounts,
   expectEmptyState,
+  expectNoMainFrameNavigation,
   expectNoEmptyState,
   openWithNoSavedTasks,
   taskField,
@@ -21,17 +23,21 @@ test('First visit starts empty and adding a task creates the first active row', 
     await openWithNoSavedTasks(page);
     await expect(page.getByRole('heading', { name: 'My tasks' })).toBeVisible();
     await expectEmptyState(page);
+    await expectDashboardCounts(page, { active: 0, completed: 0 });
     await expect(taskField(page)).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Add task' })).toBeEnabled();
     await expect(page.getByRole('listitem')).toHaveCount(0);
   });
 
   await test.step('When Send invoice is submitted from the add form', async () => {
-    await addTask(page, seed.inputText);
+    await expectNoMainFrameNavigation(page, async () => {
+      await addTask(page, seed.inputText);
+    });
   });
 
   await test.step('Then the empty state is hidden', async () => {
     await expectNoEmptyState(page);
+    await expectDashboardCounts(page, { active: 1, completed: 0 });
   });
 
   await test.step('And Send invoice appears as an active task', async () => {

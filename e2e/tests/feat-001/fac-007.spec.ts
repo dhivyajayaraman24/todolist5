@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 import {
   expectActiveTask,
   expectCompletedTask,
+  expectDashboardCounts,
+  expectNoDashboardCounts,
   expectNoEmptyState,
   expectStoredSnapshot,
   installStorageFailureControls,
@@ -42,6 +44,7 @@ test.describe('browser storage cannot be read', () => {
     await test.step('Then a load error is shown instead of the empty success state', async () => {
       await expect(page.getByRole('alert')).toContainText(/Couldn.t open saved tasks/);
       await expectNoEmptyState(page);
+      await expectNoDashboardCounts(page);
     });
 
     await test.step('And adding tasks is blocked', async () => {
@@ -65,6 +68,7 @@ test.describe('browser storage cannot be read', () => {
     await test.step('Then the previously saved tasks are restored', async () => {
       await expectActiveTask(page, 'Send invoice');
       await expectCompletedTask(page, "File last month's receipts");
+      await expectDashboardCounts(page, { active: 1, completed: 1 });
     });
   });
 });
@@ -84,6 +88,7 @@ test.describe('the saved task data is corrupt', () => {
     await test.step('Then a load error is shown instead of the empty success state', async () => {
       await expect(page.getByRole('alert')).toContainText(/Couldn.t open saved tasks/);
       await expectNoEmptyState(page);
+      await expectNoDashboardCounts(page);
     });
 
     await test.step('And adding tasks is blocked', async () => {
@@ -113,6 +118,7 @@ test.describe('the saved task data is corrupt', () => {
     await test.step('Then the previously saved tasks are restored', async () => {
       await expectActiveTask(page, 'Send invoice');
       await expectCompletedTask(page, "File last month's receipts");
+      await expectDashboardCounts(page, { active: 1, completed: 1 });
     });
   });
 });

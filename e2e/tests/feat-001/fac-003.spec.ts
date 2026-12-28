@@ -4,6 +4,8 @@ import {
   completeTask,
   expectActiveTask,
   expectCompletedTask,
+  expectDashboardCounts,
+  expectNoMainFrameNavigation,
   openWithSavedSnapshot,
   rowTexts,
 } from '../../support/personalTodo';
@@ -24,6 +26,7 @@ test('Completing one task keeps it in place and leaves other statuses alone', { 
     await openWithSavedSnapshot(page, seed.initialSnapshot);
     await expectActiveTask(page, 'Send invoice');
     await expectActiveTask(page, "Confirm Friday's delivery");
+    await expectDashboardCounts(page, { active: 2, completed: 1 });
     originalRows = await rowTexts(page);
   });
 
@@ -32,7 +35,9 @@ test('Completing one task keeps it in place and leaves other statuses alone', { 
   });
 
   await test.step('When Send invoice is marked complete', async () => {
-    await completeTask(page, 'Send invoice');
+    await expectNoMainFrameNavigation(page, async () => {
+      await completeTask(page, 'Send invoice');
+    });
   });
 
   await test.step('Then Send invoice remains in the same position', async () => {
@@ -42,6 +47,7 @@ test('Completing one task keeps it in place and leaves other statuses alone', { 
 
   await test.step('And Send invoice shows Complete instead of a completion action', async () => {
     await expectCompletedTask(page, 'Send invoice');
+    await expectDashboardCounts(page, { active: 1, completed: 2 });
   });
 
   await test.step("And Confirm Friday's delivery remains active", async () => {

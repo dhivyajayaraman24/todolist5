@@ -24,6 +24,16 @@ function loadedState() {
   );
 }
 
+function stateFromSnapshot(snapshot) {
+  return taskListPage.taskListReducer(
+    taskListPage.initialTaskListState,
+    {
+      type: 'restore-success',
+      snapshot,
+    },
+  );
+}
+
 function renderTaskListView(state) {
   return ReactDOMServer.renderToStaticMarkup(
     React.createElement(taskListPage.TaskListPageView, {
@@ -34,6 +44,15 @@ function renderTaskListView(state) {
       setRowRef: jest.fn(),
       state,
     }),
+  );
+}
+
+function expectDashboardCounts(html, active, completed) {
+  expect(html).toMatch(
+    new RegExp(`Active</span><span class="task-dashboard__value">${active}</span>`),
+  );
+  expect(html).toMatch(
+    new RegExp(`Completed</span><span class="task-dashboard__value">${completed}</span>`),
   );
 }
 
@@ -226,36 +245,39 @@ describe('task list commit error mapping', () => {
 });
 
 describe('task list page markup', () => {
-  // run_id 05421264655c4464b39d951fc8a967ab; TASK-001; AC-001:
-  // verifies loaded snapshots render the dashboard above the task list with
-  // active and completed counts, including 0 and 0 for a valid empty snapshot.
-  test('TASK-001 AC-001: renders snapshot-derived dashboard counts for loaded snapshots', () => {
-    const loadedHtml = renderTaskListView(loadedState());
-    const emptyHtml = renderTaskListView(
-      taskListPage.taskListReducer(
-        taskListPage.initialTaskListState,
-        {
-          type: 'restore-success',
-          snapshot: { revision: null, tasks: [] },
-        },
-      ),
-    );
+  // run_id 05421264655c4464b39d951fc8a967ab; TASK-002; AC-003:
+  // verifies valid empty and unequal mixed snapshots render separately labeled
+  // active and completed totals from the same task snapshot shown in the list.
+  test('TASK-002 AC-003: renders snapshot-derived dashboard counts for empty and mixed snapshots', () => {
+    const mixedHtml = renderTaskListView(stateFromSnapshot({
+      revision: 'rev-mixed',
+      tasks: [
+        { id: 'task-1', text: 'Send invoice', complete: false },
+        { id: 'task-2', text: 'File receipt', complete: true },
+        { id: 'task-3', text: 'Renew license', complete: false },
+      ],
+    }));
+    const emptyHtml = renderTaskListView(stateFromSnapshot({
+      revision: null,
+      tasks: [],
+    }));
 
-    expect(loadedHtml).toContain('aria-label="Task totals"');
-    expect(loadedHtml).toMatch(/Active<\/span><span class="task-dashboard__value">1<\/span>/);
-    expect(loadedHtml).toMatch(/Completed<\/span><span class="task-dashboard__value">1<\/span>/);
-    expect(loadedHtml.indexOf('class="task-dashboard"')).toBeLessThan(
-      loadedHtml.indexOf('class="task-list"'),
+    expect(mixedHtml).toContain('aria-label="Task totals"');
+    expectDashboardCounts(mixedHtml, 2, 1);
+    expect(mixedHtml).toContain('Send invoice');
+    expect(mixedHtml).toContain('File receipt');
+    expect(mixedHtml).toContain('Renew license');
+    expect(mixedHtml.indexOf('class="task-dashboard"')).toBeLessThan(
+      mixedHtml.indexOf('class="task-list"'),
     );
-    expect(emptyHtml).toMatch(/Active<\/span><span class="task-dashboard__value">0<\/span>/);
-    expect(emptyHtml).toMatch(/Completed<\/span><span class="task-dashboard__value">0<\/span>/);
+    expectDashboardCounts(emptyHtml, 0, 0);
     expect(emptyHtml).toContain('No tasks yet. Add one above to get started.');
   });
 
-  // run_id 05421264655c4464b39d951fc8a967ab; TASK-001; AC-001:
-  // verifies a blocked initial restore keeps the existing reload guidance visible
-  // without presenting zero totals as though an empty snapshot loaded.
-  test('TASK-001 AC-001: hides dashboard counts when the initial snapshot is unavailable', () => {
+  // run_id 05421264655c4464b39d951fc8a967ab; TASK-002; AC-003:
+  // verifies a failed initial restore renders the load-blocked view without
+  // synthesizing numeric dashboard totals from the fallback empty snapshot.
+  test('TASK-002 AC-003: hides numeric dashboard counts when the initial snapshot is unavailable', () => {
     const blockedState = taskListPage.taskListReducer(
       taskListPage.initialTaskListState,
       { type: 'restore-failure' },
@@ -264,14 +286,25 @@ describe('task list page markup', () => {
 
     expect(html).toContain('Couldn\u2019t open saved tasks. Allow browser storage and reload to try again.');
     expect(html).not.toContain('aria-label="Task totals"');
+    expect(html).not.toMatch(/class="task-dashboard__value">\d+<\/span>/);
     expect(html).not.toContain('No tasks yet. Add one above to get started.');
   });
 
-  // run_id 05421264655c4464b39d951fc8a967ab; TASK-001; AC-002:
-  // verifies successful commits replace the rendered snapshot and dashboard
-  // together, while rejected writes keep counts for the displayed list.
-  test('TASK-001 AC-002: keeps dashboard totals matched to committed or retained snapshots', () => {
-    const readyState = loadedState();
+  // run_id 05421264655c4464b39d951fc8a967ab; TASK-002; AC-003:
+  // verifies successful commits render counts from the committed snapshot, while
+  // validation errors and rejected saves keep totals for the visible prior list.
+  test('TASK-002 AC-003: keeps dashboard totals matched to committed or retained snapshots', () => {
+    const readyState = stateFromSnapshot({
+      revision: 'rev-001',
+      tasks: [
+        { id: 'task-1', text: 'Send invoice', complete: false },
+        { id: 'task-2', text: 'File receipt', complete: true },
+        { id: 'task-3', text: 'Renew license', complete: false },
+      ],
+    });
+    const invalidState = taskListPage.taskListReducer(readyState, {
+      type: 'blank-submit',
+    });
     const addSuccessState = taskListPage.taskListReducer(
       taskListPage.taskListReducer(readyState, { type: 'add-started' }),
       {
@@ -280,7 +313,7 @@ describe('task list page markup', () => {
           revision: 'rev-002',
           tasks: [
             ...readyState.snapshot.tasks,
-            { id: 'task-3', text: 'Renew license', complete: false },
+            { id: 'task-4', text: 'Pay quarterly tax', complete: false },
           ],
         },
       },
@@ -288,19 +321,22 @@ describe('task list page markup', () => {
     const failedCompleteState = taskListPage.taskListReducer(
       taskListPage.taskListReducer(addSuccessState, {
         type: 'complete-started',
-        id: 'task-3',
+        id: 'task-4',
       }),
       { type: 'complete-failed' },
     );
 
+    const invalidHtml = renderTaskListView(invalidState);
     const successHtml = renderTaskListView(addSuccessState);
     const failedHtml = renderTaskListView(failedCompleteState);
 
-    expect(successHtml).toMatch(/Active<\/span><span class="task-dashboard__value">2<\/span>/);
-    expect(successHtml).toMatch(/Completed<\/span><span class="task-dashboard__value">1<\/span>/);
+    expectDashboardCounts(invalidHtml, 2, 1);
+    expect(invalidHtml).toContain('Enter task text.');
+    expect(invalidHtml).toContain('Send invoice');
+    expectDashboardCounts(successHtml, 3, 1);
     expect(successHtml).toContain('Renew license');
-    expect(failedHtml).toMatch(/Active<\/span><span class="task-dashboard__value">2<\/span>/);
-    expect(failedHtml).toMatch(/Completed<\/span><span class="task-dashboard__value">1<\/span>/);
+    expect(failedHtml).toContain('Pay quarterly tax');
+    expectDashboardCounts(failedHtml, 3, 1);
     expect(failedHtml).toContain('Couldn\u2019t mark this task complete.');
   });
 

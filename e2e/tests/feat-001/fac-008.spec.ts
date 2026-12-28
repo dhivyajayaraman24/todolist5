@@ -50,6 +50,9 @@ test('Competing tabs warn the stale tab and recover after reload', { tag: ['@FEA
   await test.step('Then the second tab keeps its older visible list', async () => {
     await expectOnlyVisibleTasks(secondPage, ['Send invoice']);
     await expectActiveTask(secondPage, 'Send invoice');
+  });
+
+  await test.step('And the second tab still shows 1 active and 0 completed', async () => {
     await expectDashboardCounts(secondPage, { active: 1, completed: 0 });
   });
 
@@ -70,6 +73,9 @@ test('Competing tabs warn the stale tab and recover after reload', { tag: ['@FEA
     await expectOnlyVisibleTasks(secondPage, ['Send invoice', "Confirm Friday's delivery"]);
     await expectActiveTask(secondPage, 'Send invoice');
     await expectActiveTask(secondPage, "Confirm Friday's delivery");
+  });
+
+  await test.step('And the second tab shows 2 active and 0 completed', async () => {
     await expectDashboardCounts(secondPage, { active: 2, completed: 0 });
   });
 

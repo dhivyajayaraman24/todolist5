@@ -59,7 +59,12 @@ export async function openWithSavedSnapshot(page: Page, reference: SnapshotRefer
 
 export async function openWithRawStoredValue(page: Page, value: string) {
   await page.addInitScript(({ key, storedValue }) => {
-    window.localStorage.setItem(key, storedValue);
+    const flag = `__simpleTodoRawStoredValueApplied:${key}`;
+
+    if (window.sessionStorage.getItem(flag) !== '1') {
+      window.localStorage.setItem(key, storedValue);
+      window.sessionStorage.setItem(flag, '1');
+    }
   }, { key: TASK_STORAGE_KEY, storedValue: value });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'My tasks' })).toBeVisible();
@@ -122,6 +127,45 @@ export async function restoreStorageReadsAndWrites(page: Page) {
     window.sessionStorage.setItem('__simpleTodoBlockTaskReads', '0');
     window.sessionStorage.setItem('__simpleTodoBlockTaskWrites', '0');
   });
+}
+
+export async function blockTaskStorageWritesOnCurrentPage(page: Page) {
+  await page.evaluate((key) => {
+    const writeFlag = '__simpleTodoBlockTaskWrites';
+    const patchFlag = '__simpleTodoTaskStoragePatchInstalled';
+    const windowWithPatch = window as unknown as {
+      __simpleTodoRawTaskValue?: () => string | null;
+      __simpleTodoTaskStoragePatchInstalled?: boolean;
+    };
+
+    window.sessionStorage.setItem(writeFlag, '1');
+
+    if (windowWithPatch[patchFlag]) {
+      return;
+    }
+
+    const originalGetItem = Storage.prototype.getItem;
+    const originalSetItem = Storage.prototype.setItem;
+
+    Object.defineProperty(window, '__simpleTodoRawTaskValue', {
+      configurable: true,
+      value: () => originalGetItem.call(window.localStorage, key),
+    });
+
+    Storage.prototype.setItem = function setItemWithTaskWriteFailure(storageKey, value) {
+      if (
+        this === window.localStorage
+        && storageKey === key
+        && window.sessionStorage.getItem(writeFlag) === '1'
+      ) {
+        throw new Error('Task storage write blocked for this test.');
+      }
+
+      return originalSetItem.call(this, storageKey, value);
+    };
+
+    windowWithPatch[patchFlag] = true;
+  }, TASK_STORAGE_KEY);
 }
 
 export async function installLockUnavailable(page: Page) {
@@ -265,6 +309,21 @@ export async function expectStoredTasks(page: Page, expectedTasks: { text: strin
 
 export async function rowTexts(page: Page): Promise<string[]> {
   return taskRowTextLocators(page).allTextContents();
+}
+
+export async function installPageLoadCounter(page: Page) {
+  await page.addInitScript(() => {
+    const key = '__simpleTodoPageLoadCount';
+    const currentValue = Number(window.sessionStorage.getItem(key) ?? '0');
+
+    window.sessionStorage.setItem(key, String(currentValue + 1));
+  });
+}
+
+export async function expectPageLoadCount(page: Page, expectedCount: number) {
+  await expect.poll(async () => page.evaluate(() => (
+    Number(window.sessionStorage.getItem('__simpleTodoPageLoadCount') ?? '0')
+  ))).toBe(expectedCount);
 }
 
 function taskRowTextLocators(page: Page): Locator {

@@ -44,6 +44,9 @@ test.describe('browser storage cannot be read', () => {
     await test.step('Then a load error is shown instead of the empty success state', async () => {
       await expect(page.getByRole('alert')).toContainText(/Couldn.t open saved tasks/);
       await expectNoEmptyState(page);
+    });
+
+    await test.step('And the active and completed counts are absent', async () => {
       await expectNoDashboardCounts(page);
     });
 
@@ -68,6 +71,9 @@ test.describe('browser storage cannot be read', () => {
     await test.step('Then the previously saved tasks are restored', async () => {
       await expectActiveTask(page, 'Send invoice');
       await expectCompletedTask(page, "File last month's receipts");
+    });
+
+    await test.step('And the dashboard shows 1 active and 1 completed', async () => {
       await expectDashboardCounts(page, { active: 1, completed: 1 });
     });
   });
@@ -88,6 +94,9 @@ test.describe('the saved task data is corrupt', () => {
     await test.step('Then a load error is shown instead of the empty success state', async () => {
       await expect(page.getByRole('alert')).toContainText(/Couldn.t open saved tasks/);
       await expectNoEmptyState(page);
+    });
+
+    await test.step('And the active and completed counts are absent', async () => {
       await expectNoDashboardCounts(page);
     });
 
@@ -118,6 +127,9 @@ test.describe('the saved task data is corrupt', () => {
     await test.step('Then the previously saved tasks are restored', async () => {
       await expectActiveTask(page, 'Send invoice');
       await expectCompletedTask(page, "File last month's receipts");
+    });
+
+    await test.step('And the dashboard shows 1 active and 1 completed', async () => {
       await expectDashboardCounts(page, { active: 1, completed: 1 });
     });
   });

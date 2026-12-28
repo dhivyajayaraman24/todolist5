@@ -169,6 +169,15 @@
       },
       "corruptPayloads": {
         "malformedJson": "{\"schemaVersion\":1,\"revision\":\"rev-broken\",\"tasks\":["
+      },
+      "expectedOnLoad": {
+        "dashboardCounts": "absent"
+      },
+      "expectedAfterReload": {
+        "dashboardCounts": {
+          "active": 1,
+          "completed": 1
+        }
       }
     },
     "FAC-008": {
@@ -191,6 +200,10 @@
             "task-send-invoice",
             "task-confirm-friday-delivery"
           ]
+        },
+        "expectedDashboardCounts": {
+          "active": 2,
+          "completed": 0
         }
       },
       "tabB": {
@@ -203,6 +216,10 @@
             "task-send-invoice"
           ]
         },
+        "expectedCountsBeforeReload": {
+          "active": 1,
+          "completed": 0
+        },
         "expectedAfterReload": {
           "schemaVersion": 1,
           "revision": "rev-fac-008-tab-a-wins",
@@ -210,6 +227,10 @@
             "task-send-invoice",
             "task-confirm-friday-delivery"
           ]
+        },
+        "expectedCountsAfterReload": {
+          "active": 2,
+          "completed": 0
         },
         "expectedAfterRecoverySave": {
           "schemaVersion": 1,
@@ -224,6 +245,132 @@
           "activeRecordRefs": [
             "task-confirm-friday-delivery"
           ]
+        }
+      }
+    },
+    "FAC-011": {
+      "initialSnapshot": null,
+      "storageState": "absent task storage key",
+      "orderedRecordRefs": [],
+      "expectedDashboardCounts": {
+        "active": 0,
+        "completed": 0
+      }
+    },
+    "FAC-012": {
+      "initialSnapshot": null,
+      "storageState": "absent task storage key",
+      "orderedRecordRefs": [],
+      "inputText": "Send invoice",
+      "expectedBeforeAdd": {
+        "dashboardCounts": {
+          "active": 0,
+          "completed": 0
+        }
+      },
+      "expectedAfterAdd": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-012-after-add",
+        "orderedRecordRefs": [
+          "task-send-invoice"
+        ],
+        "dashboardCounts": {
+          "active": 1,
+          "completed": 0
+        }
+      }
+    },
+    "FAC-013": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-013-initial",
+        "orderedRecordRefs": [
+          "task-send-invoice",
+          "task-file-last-month-receipts"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-send-invoice",
+        "task-file-last-month-receipts"
+      ],
+      "completeRecordRef": "task-send-invoice",
+      "expectedBeforeComplete": {
+        "dashboardCounts": {
+          "active": 1,
+          "completed": 1
+        }
+      },
+      "expectedAfterComplete": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-013-after-complete",
+        "orderedRecordRefs": [
+          "task-send-invoice",
+          "task-file-last-month-receipts"
+        ],
+        "completedRecordRefs": [
+          "task-send-invoice",
+          "task-file-last-month-receipts"
+        ],
+        "activeRecordRefs": [],
+        "dashboardCounts": {
+          "active": 0,
+          "completed": 2
+        }
+      }
+    },
+    "FAC-014": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-014-saved",
+        "orderedRecordRefs": [
+          "task-send-invoice",
+          "task-file-last-month-receipts"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-send-invoice",
+        "task-file-last-month-receipts"
+      ],
+      "inputText": {
+        "empty": "",
+        "whitespaceOnly": "   ",
+        "failedAdd": "Confirm Friday's delivery"
+      },
+      "completeRecordRef": "task-send-invoice",
+      "failureModes": {
+        "addWriteBlocked": "storage write throws while saving a new task",
+        "completeWriteBlocked": "storage write throws while saving a completion"
+      },
+      "expectedDashboardCountsAfterEachRejectedChange": {
+        "active": 1,
+        "completed": 1
+      },
+      "expectedPersistedAfterFailures": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-014-saved",
+        "orderedRecordRefs": [
+          "task-send-invoice",
+          "task-file-last-month-receipts"
+        ]
+      }
+    },
+    "FAC-015": {
+      "initialSnapshot": {
+        "schemaVersion": 1,
+        "revision": "rev-fac-015-saved",
+        "orderedRecordRefs": [
+          "task-follow-up-tax-preparer",
+          "task-submit-expense-receipts"
+        ]
+      },
+      "orderedRecordRefs": [
+        "task-follow-up-tax-preparer",
+        "task-submit-expense-receipts"
+      ],
+      "expectedAfterReopen": {
+        "dashboardCounts": {
+          "active": 1,
+          "completed": 1
         }
       }
     },
